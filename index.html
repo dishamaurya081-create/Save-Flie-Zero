@@ -129,7 +129,7 @@ body{display:flex;align-items:center;justify-content:center}
       <div class="profile" id="prof-btn" title="Change Character in Settings">
         <canvas id="prof-cv" width="46" height="46"></canvas>
         <div class="profile-info">
-          <div class="profile-name">DishaMaurya081</div>
+          <div class="profile-name" id="prof-name">New User</div>
           <div class="profile-prog" id="prof-prog">Progress: 0%</div>
         </div>
       </div>
@@ -176,6 +176,7 @@ body{display:flex;align-items:center;justify-content:center}
           </div>
           <div class="box">
             <h3>AUDIO & DISPLAY</h3>
+            <div class="row"><span>Player Name</span><button class="toggle" id="btn-name">New User</button></div>
             <div class="row"><span>Sound Effects</span><button class="toggle" id="tog-snd">ON</button></div>
             <div class="row"><span>2.5D Camera Tilt</span><button class="toggle" id="tog-tilt">ON</button></div>
             <div class="row"><span>Reset Level Progress</span><button class="toggle off" id="btn-reset">RESET</button></div>
@@ -401,7 +402,10 @@ document.getElementById('mod-girl').onclick=()=>{setCharacter('girl');document.g
 document.getElementById('mod-cancel').onclick=()=>{document.getElementById('char-modal').classList.remove('active');pendingLv=null};
 
 // Settings toggles
-const togSnd=document.getElementById('tog-snd'),togTilt=document.getElementById('tog-tilt');
+const togSnd=document.getElementById('tog-snd'),togTilt=document.getElementById('tog-tilt'),btnName=document.getElementById('btn-name');
+function syncName(){const nm=lsGet('sfz_name')||'New User';document.getElementById('prof-name').textContent=nm;btnName.textContent=nm}
+btnName.onclick=()=>{const cur=lsGet('sfz_name')||'New User';const nxt=prompt('Enter player name:',cur);if(nxt&&nxt.trim()){lsSet('sfz_name',nxt.trim().slice(0,20));syncName();beep(600,.07)}};
+syncName();
 function syncToggles(){
  const s=lsGet('sfz_snd')!=='0',t=lsGet('sfz_tilt')!=='0';
  togSnd.textContent=s?'ON':'OFF';togSnd.classList.toggle('off',!s);

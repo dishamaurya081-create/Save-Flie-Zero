@@ -253,10 +253,10 @@ function finish(title,sub,href,label){if(done)return;done=true;try{const d=JSON.
 addEventListener('keydown',e=>{if(done&&e.key==='Enter'){const a=document.getElementById('dn');if(a.getAttribute('href')!=='#')location.href=a.href}});
 window.__dbg=()=>({l:LV.dbg&&LV.dbg(),x:P&&P.x,y:P&&P.y,g:P&&P.onG,gt,echo:!!EP,ex:EP&&EP.x,ey:EP&&EP.y,done,blocked,fell});
 let last=performance.now();
-function frame(now){const dt=Math.min(.033,(now-last)/1000);last=now;if(running){if(pressed['r'])reset();update(dt)}render(now);for(const k in pressed)delete pressed[k];if(__sfzAutoStart)start();requestAnimationFrame(frame)}
+function frame(now){const dt=Math.min(.033,(now-last)/1000);last=now;if(running){if(pressed['r'])reset();update(dt)}render(now);for(const k in pressed)delete pressed[k];requestAnimationFrame(frame)}
 // select screen
 function init(){octx.drawImage(bg,0,0,W,H);
- const cards=[['cb','boy',sheetB],['cg','girl',sheetG]];let saved=null;try{saved=localStorage.getItem('sfz_char')}catch(e){}let sel=saved||'boy';const __sfzAutoStart=(saved==='boy'||saved==='girl');
+ const cards=[['cb','boy',sheetB],['cg','girl',sheetG]];let saved=null;try{saved=localStorage.getItem('sfz_char')||new URLSearchParams(location.search).get('char')}catch(e){}let sel=saved||'boy';const __sfzAutoStart=(saved==='boy'||saved==='girl');
  cards.forEach(([id,k,im])=>{const c=document.querySelector('#'+id+' canvas').getContext('2d');c.imageSmoothingEnabled=false;c.drawImage(im,0,0,FW,FH,0,0,FW,FH);document.getElementById(id).onclick=()=>{sel=k;start()}});
  const mark=()=>cards.forEach(([id,k])=>document.getElementById(id).classList.toggle('sel',k===sel));mark();
  let on=true;

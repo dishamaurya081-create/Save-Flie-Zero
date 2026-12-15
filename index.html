@@ -351,7 +351,7 @@ function launchLevel(n){
   return;
  }
  beep(740,.1);
- location.href='Levels/level'+n+'.html';
+ location.href='Levels/level'+n+'.html?char='+encodeURIComponent(getChar());
 }
 
 function renderAch(){
@@ -393,7 +393,7 @@ document.querySelectorAll('.chap-btn').forEach(b=>b.onclick=()=>{
 document.getElementById('pv-play').onclick=()=>launchLevel(selLv);
 
 // Character choice (one-time & settings)
-function setCharacter(ch){lsSet('sfz_char',ch);drawPortraits();beep(660,.08)}
+function setCharacter(ch){memChar=ch;lsSet('sfz_char',ch);drawPortraits();beep(660,.08)}
 document.getElementById('set-boy').onclick=()=>setCharacter('boy');
 document.getElementById('set-girl').onclick=()=>setCharacter('girl');
 document.getElementById('mod-boy').onclick=()=>{setCharacter('boy');document.getElementById('char-modal').classList.remove('active');if(pendingLv)launchLevel(pendingLv)};

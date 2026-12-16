@@ -280,12 +280,15 @@
       #wrap{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center}
       #stage{max-width:100%;max-height:100%;border-radius:${touch ? '0' : '6px'}}
       ${touch && isGameplay ? '#cap{display:none!important}' : ''}
-      #sfz-rotate{position:fixed;inset:0;z-index:9990;background:rgba(4,6,24,.97);display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#e6e0ff;padding:24px;font-family:"Segoe UI",system-ui,sans-serif}
-      #sfz-rotate.show{display:flex}
-      .sfz-phone{width:54px;height:86px;border:3px solid #37e7ff;border-radius:10px;position:relative;margin-bottom:18px;box-shadow:0 0 22px rgba(55,231,255,.45);animation:sfzRot 1.8s ease-in-out infinite}
-      .sfz-phone:after{content:'';position:absolute;bottom:6px;left:50%;transform:translateX(-50%);width:10px;height:3px;background:#37e7ff;border-radius:2px}
+      #sfz-rotate{position:fixed;inset:0;z-index:99999;background:radial-gradient(circle at 50% 35%,rgba(55,100,255,.18),transparent 60%),#04061a;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#e6e0ff;padding:24px;box-sizing:border-box;overflow:hidden;font-family:"Segoe UI",system-ui,sans-serif}
+      #sfz-rotate.show{display:flex!important}
+      @media (orientation:portrait) and (max-width:900px) and (pointer:coarse){
+        #sfz-rotate{display:flex!important}
+      }
+      .sfz-phone{width:56px;height:90px;border:3px solid #37e7ff;border-radius:12px;position:relative;margin-bottom:20px;box-shadow:0 0 24px rgba(55,231,255,.5);animation:sfzRot 1.8s ease-in-out infinite}
+      .sfz-phone:after{content:'';position:absolute;bottom:7px;left:50%;transform:translateX(-50%);width:12px;height:3px;background:#37e7ff;border-radius:2px}
       @keyframes sfzRot{0%,20%{transform:rotate(0deg)}60%,100%{transform:rotate(-90deg)}}
-      .sfz-rot-btn{margin-top:16px;padding:12px 22px;border:2px solid #37e7ff;border-radius:8px;background:rgba(30,100,190,.45);color:#fff;font-size:14px;font-weight:800;letter-spacing:.12em;cursor:pointer}
+      .sfz-rot-btn{margin-top:18px;padding:12px 24px;border:2px solid #37e7ff;border-radius:8px;background:rgba(30,100,190,.48);color:#fff;font-size:14px;font-weight:800;letter-spacing:.12em;cursor:pointer;box-shadow:0 0 18px rgba(55,231,255,.3)}
     `;
     document.head.appendChild(style);
 
@@ -293,8 +296,8 @@
     rotOv.id = 'sfz-rotate';
     rotOv.innerHTML = `
       <div class="sfz-phone"></div>
-      <div style="font-size:20px;font-weight:800;letter-spacing:.16em;color:#fff;margin-bottom:8px">ROTATE TO LANDSCAPE</div>
-      <div style="font-size:13px;color:#b8c8ff;max-width:300px;line-height:1.5">Save File Zero is designed for landscape play so you can see the full puzzle and your 5-second Echo.</div>
+      <div style="font-size:21px;font-weight:900;letter-spacing:.16em;color:#fff;margin-bottom:8px;text-shadow:0 0 14px #37e7ff">ROTATE YOUR DEVICE</div>
+      <div style="font-size:13px;color:#b8c8ff;max-width:300px;line-height:1.5;letter-spacing:.06em">SAVE FILE ZERO IS BEST PLAYED IN LANDSCAPE.</div>
       <button class="sfz-rot-btn" id="sfz-rot-fs">⛶ FULLSCREEN &amp; ROTATE</button>
     `;
     document.body.appendChild(rotOv);
@@ -305,20 +308,29 @@
 
     function updateLayout() {
       const { w, h } = getViewportSize();
-      const portrait = touch && h > w;
+      const portrait = (touch || w <= 900) && h > w;
       rotOv.classList.toggle('show', portrait);
       if (onOrientationPause) onOrientationPause(portrait);
 
       const stage = document.getElementById('stage');
       if (stage) {
-        const capEl = document.getElementById('cap');
-        const capH = (!touch && capEl && getComputedStyle(capEl).display !== 'none') ? 30 : 0;
-        const availW = Math.max(100, w - (touch ? 0 : 20));
-        const availH = Math.max(100, h - capH - (touch ? 0 : 12));
-        const targetW = Math.min(availW, availH * (16 / 9));
-        const targetH = targetW * (9 / 16);
-        stage.style.width = Math.floor(targetW) + 'px';
-        stage.style.height = Math.floor(targetH) + 'px';
+        if (!isGameplay && (touch || w <= 960)) {
+          // Hub fills 100% of mobile/tablet landscape viewport (no narrow 16:9 strip or black bars)
+          stage.style.width = Math.floor(w) + 'px';
+          stage.style.height = Math.floor(h) + 'px';
+          stage.style.aspectRatio = 'auto';
+        } else {
+          // Gameplay (and desktop Hub) maintains exact 16:9 world proportions
+          const capEl = document.getElementById('cap');
+          const capH = (!touch && capEl && getComputedStyle(capEl).display !== 'none') ? 30 : 0;
+          const availW = Math.max(100, w - (touch ? 0 : 20));
+          const availH = Math.max(100, h - capH - (touch ? 0 : 12));
+          const targetW = Math.min(availW, availH * (16 / 9));
+          const targetH = targetW * (9 / 16);
+          stage.style.width = Math.floor(targetW) + 'px';
+          stage.style.height = Math.floor(targetH) + 'px';
+          stage.style.aspectRatio = '16 / 9';
+        }
       }
     }
 

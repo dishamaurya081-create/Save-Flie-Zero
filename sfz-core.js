@@ -272,7 +272,13 @@
     } catch (e) {}
   }
 
+  const IN_SHELL = (() => { try { return window.parent && window.parent !== window; } catch (e) { return false; } })();
+
   function toggleFullscreen() {
+    if (IN_SHELL) {
+      try { window.parent.postMessage({ type: 'sfz-toggle-fs' }, '*'); } catch (e) {}
+      return;
+    }
     const el = document.documentElement;
     if (isFullscreen()) {
       try {
@@ -357,32 +363,59 @@
     `;
     document.head.appendChild(style);
 
-    const rotOv = document.createElement('div');
-    rotOv.id = 'sfz-rotate';
-    rotOv.innerHTML = `
-      <div class="sfz-phone"></div>
-      <div style="font-size:21px;font-weight:900;letter-spacing:.16em;color:#fff;margin-bottom:8px;text-shadow:0 0 14px #37e7ff">ROTATE YOUR DEVICE</div>
-      <div style="font-size:13px;color:#b8c8ff;max-width:300px;line-height:1.5;letter-spacing:.06em">SAVE FILE ZERO IS BEST PLAYED IN LANDSCAPE.</div>
-      <button class="sfz-rot-btn" id="sfz-rot-fs">⛶ FULLSCREEN &amp; ROTATE</button>
-    `;
-    document.body.appendChild(rotOv);
-    document.getElementById('sfz-rot-fs').onclick = () => {
-      if (!isFullscreen()) toggleFullscreen();
-      tryLockLandscape();
-      const { w, h } = getViewportSize();
-      if (w >= h) {
-        markOrientDone();
-        rotOv.classList.remove('show');
-        if (pauseCb) pauseCb(false);
-      }
-    };
+    let rotOv = null;
+    if (!IN_SHELL) {
+      rotOv = document.createElement('div');
+      rotOv.id = 'sfz-rotate';
+      rotOv.innerHTML = `
+        <div class="sfz-phone"></div>
+        <div style="font-size:21px;font-weight:900;letter-spacing:.16em;color:#fff;margin-bottom:8px;text-shadow:0 0 14px #37e7ff">ROTATE YOUR DEVICE</div>
+        <div style="font-size:13px;color:#b8c8ff;max-width:300px;line-height:1.5;letter-spacing:.06em">SAVE FILE ZERO IS BEST PLAYED IN LANDSCAPE.</div>
+        <button class="sfz-rot-btn" id="sfz-rot-fs">⛶ FULLSCREEN &amp; ROTATE</button>
+      `;
+      document.body.appendChild(rotOv);
+      document.getElementById('sfz-rot-fs').onclick = () => {
+        const doneSetup = () => {
+          const { w, h } = getViewportSize();
+          if (w >= h) {
+            markOrientDone();
+            rotOv.classList.remove('show');
+            if (pauseCb) pauseCb(false);
+            updateLayout();
+          }
+        };
+        const el = document.documentElement;
+        const req = el.requestFullscreen || el.webkitRequestFullscreen;
+        if (!isFullscreen() && req) {
+          try {
+            const p = req.call(el, { navigationUI: 'hide' });
+            if (p && typeof p.then === 'function') {
+              p.then(() => { tryLockLandscape(); setTimeout(doneSetup, 150); }).catch(() => { tryLockLandscape(); doneSetup(); });
+            } else { tryLockLandscape(); doneSetup(); }
+          } catch (e) { tryLockLandscape(); doneSetup(); }
+        } else {
+          tryLockLandscape();
+          doneSetup();
+        }
+      };
+    }
+
+    if (IN_SHELL) {
+      document.addEventListener('click', e => {
+        const a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+        if (a && a.getAttribute('href').includes('index.html')) {
+          e.preventDefault();
+          try { window.parent.postMessage({ type: 'sfz-hub' }, '*'); } catch (_) {}
+        }
+      });
+    }
 
     function updateLayout() {
       const { w, h } = getViewportSize();
       const rawPortrait = (touch || w <= 900) && h > w;
       if (!rawPortrait) markOrientDone();
-      const showPrompt = rawPortrait && !isOrientDone();
-      rotOv.classList.toggle('show', showPrompt);
+      const showPrompt = !IN_SHELL && rawPortrait && !isOrientDone();
+      if (rotOv) rotOv.classList.toggle('show', showPrompt);
       if (pauseCb) pauseCb(showPrompt);
 
       const stage = document.getElementById('stage');

@@ -1,4 +1,4 @@
-/* SAVE FILE ZERO — Core Shared Module (Save v2, Poki SDK v2, Mobile Landscape, Fullscreen, Touch, Pause, Stars, Fragments, Achievements) */
+/* SAVE FILE ZERO — Core Shared Module (Save v2, Poki SDK v2, Mobile Landscape, Analog Joystick, Fullscreen, Pause, Stars, Fragments, Achievements) */
 (function () {
   'use strict';
 
@@ -221,6 +221,37 @@
     document.body.appendChild(b);
   }
 
+  // ---------- DIRECT INPUT BINDING (JOYSTICK + TOUCH + KEYBOARD) ----------
+  let boundKeys = null;
+  let boundPressed = null;
+
+  function bindInput(keysObj, pressedObj) {
+    boundKeys = keysObj;
+    boundPressed = pressedObj;
+  }
+
+  function setHoldInput(key, down) {
+    if (boundKeys) boundKeys[key] = !!down;
+    try {
+      window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { key, bubbles: true, cancelable: true }));
+    } catch (e) {}
+  }
+
+  function triggerPressInput(key) {
+    if (boundPressed) boundPressed[key] = true;
+    if (boundKeys) boundKeys[key] = true;
+    try {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    } catch (e) {}
+  }
+
+  function releasePressInput(key) {
+    if (boundKeys) boundKeys[key] = false;
+    try {
+      window.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true, cancelable: true }));
+    } catch (e) {}
+  }
+
   // ---------- FULLSCREEN, ORIENTATION & RESPONSIVE 16:9 SCALING ----------
   function isTouchDevice() {
     try {
@@ -268,17 +299,26 @@
     };
   }
 
+  let viewportController = null;
   function installResponsiveViewport(opts) {
     const touch = isTouchDevice();
     const onOrientationPause = opts && opts.onOrientationPause;
     const isGameplay = !!(opts && opts.isGameplay);
 
+    if (viewportController) {
+      if (onOrientationPause) viewportController.setPauseCb(onOrientationPause);
+      viewportController.updateLayout();
+      return viewportController;
+    }
+
+    let pauseCb = onOrientationPause || null;
+
     const style = document.createElement('style');
     style.textContent = `
-      html,body{margin:0;padding:0;width:100vw;height:100dvh;overflow:hidden;background:#04061a;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-      body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-      #wrap{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center}
-      #stage{max-width:100%;max-height:100%;border-radius:${touch ? '0' : '6px'}}
+      html,body{margin:0!important;padding:0!important;width:100vw!important;height:100dvh!important;overflow:hidden!important;background:#04061a;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+      body{display:flex;align-items:center;justify-content:center}
+      #wrap{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;perspective:1500px;perspective-origin:50% 40%}
+      #stage{max-width:100vw;max-height:100dvh;border-radius:${touch ? '0' : '6px'}}
       ${touch && isGameplay ? '#cap{display:none!important}' : ''}
       #sfz-rotate{position:fixed;inset:0;z-index:99999;background:radial-gradient(circle at 50% 35%,rgba(55,100,255,.18),transparent 60%),#04061a;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#e6e0ff;padding:24px;box-sizing:border-box;overflow:hidden;font-family:"Segoe UI",system-ui,sans-serif}
       #sfz-rotate.show{display:flex!important}
@@ -310,17 +350,15 @@
       const { w, h } = getViewportSize();
       const portrait = (touch || w <= 900) && h > w;
       rotOv.classList.toggle('show', portrait);
-      if (onOrientationPause) onOrientationPause(portrait);
+      if (pauseCb) pauseCb(portrait);
 
       const stage = document.getElementById('stage');
       if (stage) {
         if (!isGameplay && (touch || w <= 960)) {
-          // Hub fills 100% of mobile/tablet landscape viewport (no narrow 16:9 strip or black bars)
           stage.style.width = Math.floor(w) + 'px';
           stage.style.height = Math.floor(h) + 'px';
           stage.style.aspectRatio = 'auto';
         } else {
-          // Gameplay (and desktop Hub) maintains exact 16:9 world proportions
           const capEl = document.getElementById('cap');
           const capH = (!touch && capEl && getComputedStyle(capEl).display !== 'none') ? 30 : 0;
           const availW = Math.max(100, w - (touch ? 0 : 20));
@@ -344,37 +382,41 @@
     }
     updateLayout();
 
-    return {
+    viewportController = {
       updateLayout,
-      isPortrait: () => touch && getViewportSize().h > getViewportSize().w
+      setPauseCb: (cb) => { pauseCb = cb; },
+      isPortrait: () => (touch || getViewportSize().w <= 900) && getViewportSize().h > getViewportSize().w
     };
+    return viewportController;
   }
 
-  function dispatchKey(type, key) {
-    try {
-      window.dispatchEvent(new KeyboardEvent(type, { key, bubbles: true, cancelable: true }));
-    } catch (e) {}
-  }
-
+  // ---------- LEVEL UI: ANALOG JOYSTICK, JUMP/INTERACT, PAUSE, RESTART, FULLSCREEN ----------
   function installLevelUI(opts) {
     const levelNum = opts.levelNum;
     const onRestart = opts.onRestart;
     let manualPaused = false;
     let orientPaused = false;
-
     const isPaused = () => manualPaused || orientPaused;
 
     const style = document.createElement('style');
     style.textContent = `
-      #sfz-top-bar{position:absolute;top:max(8px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));z-index:30;display:flex;gap:7px;align-items:center}
-      .sfz-icon-btn{width:36px;height:36px;border-radius:8px;border:1.5px solid rgba(110,160,255,.55);background:rgba(8,14,42,.78);color:#bfe9ff;font-size:15px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px);transition:.15s}
-      .sfz-icon-btn:hover,.sfz-icon-btn:active{border-color:#37e7ff;color:#fff;background:rgba(30,80,170,.65);box-shadow:0 0 14px rgba(55,231,255,.4)}
-      #sfz-touch{position:fixed;inset:0;pointer-events:none;z-index:25;display:none;justify-content:space-between;align-items:flex-end;padding:10px max(14px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+      #sfz-top-bar{position:fixed;top:max(8px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));z-index:35;display:flex;gap:7px;align-items:center}
+      .sfz-icon-btn{width:38px;height:38px;border-radius:9px;border:1.5px solid rgba(110,160,255,.55);background:rgba(8,14,42,.78);color:#bfe9ff;font-size:16px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px);transition:.15s;touch-action:manipulation}
+      .sfz-icon-btn:hover,.sfz-icon-btn:active{border-color:#37e7ff;color:#fff;background:rgba(30,80,170,.68);box-shadow:0 0 14px rgba(55,231,255,.45)}
+      #sfz-touch{position:fixed;inset:0;pointer-events:none;z-index:30;display:none;justify-content:space-between;align-items:flex-end;padding:12px max(18px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
       #sfz-touch.show{display:flex}
-      .sfz-pad{display:flex;gap:10px;pointer-events:auto;align-items:flex-end}
-      .sfz-tbtn{width:54px;height:54px;border-radius:14px;border:2px solid rgba(80,210,255,.52);background:rgba(8,14,44,.58);color:#d9f4ff;font-size:20px;font-weight:800;display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none;box-shadow:0 4px 14px rgba(0,0,0,.4)}
-      .sfz-tbtn.act{background:rgba(55,200,255,.45);border-color:#fff;transform:scale(.93)}
-      .sfz-tbtn.sm{width:48px;height:48px;font-size:14px;border-color:rgba(160,120,255,.62)}
+      .sfz-joy{position:relative;width:116px;height:116px;border-radius:50%;border:2px solid rgba(55,231,255,.5);background:radial-gradient(circle,rgba(20,40,95,.35) 0%,rgba(8,14,42,.68) 100%);box-shadow:0 0 22px rgba(55,231,255,.22),inset 0 0 16px rgba(55,231,255,.16);pointer-events:auto;touch-action:none}
+      .sfz-joy:before,.sfz-joy:after{content:'';position:absolute;top:50%;transform:translateY(-50%);font-size:12px;color:rgba(140,225,255,.45);font-weight:800;pointer-events:none}
+      .sfz-joy:before{content:'◀';left:10px}.sfz-joy:after{content:'▶';right:10px}
+      .sfz-knob{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;border:2px solid #7fd8ff;background:radial-gradient(circle at 35% 35%,rgba(130,235,255,.9),rgba(30,110,210,.75));box-shadow:0 0 16px rgba(55,231,255,.65);transition:transform .08s ease-out;pointer-events:none}
+      .sfz-joy.drag .sfz-knob{transition:none;box-shadow:0 0 24px rgba(55,231,255,.95)}
+      .sfz-act-pad{display:flex;gap:14px;pointer-events:auto;align-items:flex-end}
+      .sfz-cbtn{border-radius:50%;border:2px solid rgba(80,210,255,.65);background:radial-gradient(circle at 35% 30%,rgba(35,80,175,.68),rgba(8,14,44,.75));color:#e6f8ff;font-weight:800;display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none;box-shadow:0 4px 18px rgba(0,0,0,.45),0 0 16px rgba(55,231,255,.22);transition:transform .08s}
+      .sfz-cbtn.jump{width:72px;height:72px;font-size:24px}
+      .sfz-cbtn.inter{width:54px;height:54px;font-size:16px;border-color:rgba(170,125,255,.75);box-shadow:0 4px 18px rgba(0,0,0,.45),0 0 14px rgba(170,125,255,.25)}
+      .sfz-cbtn.act{background:rgba(55,210,255,.55);border-color:#fff;transform:scale(.92)}
+      #sfz-mob-hint{position:fixed;bottom:max(6px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:28;font-size:10.5px;letter-spacing:.08em;color:rgba(190,225,255,.78);background:rgba(6,10,32,.65);padding:3px 10px;border-radius:10px;pointer-events:none;display:none;white-space:nowrap}
+      #sfz-touch.show ~ #sfz-mob-hint{display:block}
       #sfz-pause{position:absolute;inset:0;z-index:40;background:rgba(4,6,24,.9);display:none;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center}
       #sfz-pause.open{display:flex}
       #sfz-pause h2{font-size:26px;letter-spacing:.22em;margin:0 0 12px;text-shadow:0 0 18px #37e7ff}
@@ -389,7 +431,7 @@
     const topBar = document.createElement('div');
     topBar.id = 'sfz-top-bar';
     topBar.innerHTML = `<button class="sfz-icon-btn" id="sfz-btn-fs" title="Fullscreen">⛶</button><button class="sfz-icon-btn" id="sfz-btn-rst" title="Restart Level (R)">↺</button><button class="sfz-icon-btn" id="sfz-btn-pause" title="Pause (Esc / P)">⏸</button>`;
-    stage.appendChild(topBar);
+    document.body.appendChild(topBar);
 
     const pauseOv = document.createElement('div');
     pauseOv.id = 'sfz-pause';
@@ -436,49 +478,119 @@
       }
     });
 
+    // Virtual Analog Joystick + Circular Jump & Interact Buttons
     const touchRoot = document.createElement('div');
     touchRoot.id = 'sfz-touch';
     if (isTouchDevice()) touchRoot.classList.add('show');
     touchRoot.innerHTML = `
-      <div class="sfz-pad">
-        <div class="sfz-tbtn" data-k="a">◀</div>
-        <div class="sfz-tbtn" data-k="d">▶</div>
-      </div>
-      <div class="sfz-pad">
-        <div class="sfz-tbtn sm" data-k="e">E</div>
-        <div class="sfz-tbtn" data-k=" ">▲</div>
+      <div class="sfz-joy" id="sfz-joy"><div class="sfz-knob" id="sfz-knob"></div></div>
+      <div class="sfz-act-pad">
+        <div class="sfz-cbtn inter" id="sfz-btn-e" data-k="e">E</div>
+        <div class="sfz-cbtn jump" id="sfz-btn-j" data-k=" ">▲</div>
       </div>
     `;
     document.body.appendChild(touchRoot);
+
+    const mobHint = document.createElement('div');
+    mobHint.id = 'sfz-mob-hint';
+    mobHint.textContent = 'Move: Joystick · Jump: ▲ · Interact: E';
+    document.body.appendChild(mobHint);
+
     window.addEventListener('touchstart', () => touchRoot.classList.add('show'), { once: true, passive: true });
 
-    touchRoot.querySelectorAll('.sfz-tbtn').forEach(btn => {
+    // Analog Joystick Logic
+    const joy = document.getElementById('sfz-joy');
+    const knob = document.getElementById('sfz-knob');
+    let joyPointer = null;
+    let joyDir = 0; // -1, 0, +1
+    const MAX_R = 34;
+    const DEAD = 0.18;
+
+    function updateJoystick(clientX, clientY) {
+      const rect = joy.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      let dx = clientX - cx;
+      let dy = clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > MAX_R && dist > 0) {
+        dx = (dx / dist) * MAX_R;
+        dy = (dy / dist) * MAX_R;
+      }
+      knob.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+
+      const normX = dx / MAX_R;
+      const newDir = normX < -DEAD ? -1 : (normX > DEAD ? 1 : 0);
+      if (newDir !== joyDir) {
+        if (joyDir === -1) setHoldInput('a', false);
+        if (joyDir === 1) setHoldInput('d', false);
+        joyDir = newDir;
+        if (joyDir === -1) setHoldInput('a', true);
+        if (joyDir === 1) setHoldInput('d', true);
+      }
+    }
+
+    function resetJoystick() {
+      joyPointer = null;
+      joy.classList.remove('drag');
+      knob.style.transform = 'translate3d(0,0,0)';
+      if (joyDir === -1) setHoldInput('a', false);
+      if (joyDir === 1) setHoldInput('d', false);
+      joyDir = 0;
+    }
+
+    joy.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      if (joyPointer !== null) return;
+      joyPointer = e.pointerId;
+      joy.classList.add('drag');
+      try { joy.setPointerCapture(e.pointerId); } catch (_) {}
+      updateJoystick(e.clientX, e.clientY);
+    }, { passive: false });
+
+    joy.addEventListener('pointermove', e => {
+      if (e.pointerId !== joyPointer) return;
+      e.preventDefault();
+      updateJoystick(e.clientX, e.clientY);
+    }, { passive: false });
+
+    const endJoy = e => {
+      if (e.pointerId !== joyPointer) return;
+      e.preventDefault();
+      resetJoystick();
+    };
+    joy.addEventListener('pointerup', endJoy, { passive: false });
+    joy.addEventListener('pointercancel', endJoy, { passive: false });
+    joy.addEventListener('lostpointercapture', endJoy, { passive: false });
+
+    // Jump & Interact Circular Buttons (independent multi-touch)
+    touchRoot.querySelectorAll('.sfz-cbtn').forEach(btn => {
       const k = btn.dataset.k;
-      const activePointers = new Set();
-      const press = e => {
+      const ptrs = new Set();
+      btn.addEventListener('pointerdown', e => {
         e.preventDefault();
-        activePointers.add(e.pointerId);
+        ptrs.add(e.pointerId);
         try { btn.setPointerCapture(e.pointerId); } catch (_) {}
         btn.classList.add('act');
-        dispatchKey('keydown', k);
-      };
-      const release = e => {
+        triggerPressInput(k);
+      }, { passive: false });
+      const rel = e => {
         e.preventDefault();
-        activePointers.delete(e.pointerId);
-        if (activePointers.size === 0) {
+        ptrs.delete(e.pointerId);
+        if (ptrs.size === 0) {
           btn.classList.remove('act');
-          dispatchKey('keyup', k);
+          releasePressInput(k);
         }
       };
-      btn.addEventListener('pointerdown', press, { passive: false });
-      btn.addEventListener('pointerup', release, { passive: false });
-      btn.addEventListener('pointercancel', release, { passive: false });
-      btn.addEventListener('lostpointercapture', release, { passive: false });
+      btn.addEventListener('pointerup', rel, { passive: false });
+      btn.addEventListener('pointercancel', rel, { passive: false });
+      btn.addEventListener('lostpointercapture', rel, { passive: false });
     });
 
     window.addEventListener('blur', () => {
-      ['a', 'd', 'e', ' '].forEach(k => dispatchKey('keyup', k));
-      touchRoot.querySelectorAll('.sfz-tbtn.act').forEach(b => b.classList.remove('act'));
+      resetJoystick();
+      ['a', 'd', 'e', ' '].forEach(k => releasePressInput(k));
+      touchRoot.querySelectorAll('.sfz-cbtn.act').forEach(b => b.classList.remove('act'));
     });
 
     installResponsiveViewport({
@@ -486,12 +598,13 @@
       onOrientationPause: (isPort) => {
         if (orientPaused !== isPort) {
           orientPaused = isPort;
+          if (isPort) resetJoystick();
           syncPauseState();
         }
       }
     });
 
-    return { isPaused, setPaused };
+    return { isPaused, setPaused, resetJoystick };
   }
 
   window.SFZ = {
@@ -505,6 +618,7 @@
     poki,
     showAchievementToast,
     showStorageBannerIfNeeded,
+    bindInput,
     isTouchDevice,
     isFullscreen,
     toggleFullscreen,

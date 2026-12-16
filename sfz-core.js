@@ -299,6 +299,31 @@
     };
   }
 
+  const ORIENT_KEY = 'sfz_orient_done';
+  let memOrientDone = false;
+  function isOrientDone() {
+    if (memOrientDone) return true;
+    try {
+      if (window.sessionStorage && window.sessionStorage.getItem(ORIENT_KEY) === '1') {
+        memOrientDone = true;
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+  function markOrientDone() {
+    memOrientDone = true;
+    try {
+      if (document.documentElement) document.documentElement.classList.add('sfz-orient-done');
+    } catch (e) {}
+    try {
+      if (window.sessionStorage) window.sessionStorage.setItem(ORIENT_KEY, '1');
+    } catch (e) {}
+  }
+  if (isOrientDone()) {
+    try { if (document.documentElement) document.documentElement.classList.add('sfz-orient-done'); } catch (e) {}
+  }
+
   let viewportController = null;
   function installResponsiveViewport(opts) {
     const touch = isTouchDevice();
@@ -323,7 +348,7 @@
       #sfz-rotate{position:fixed;inset:0;z-index:99999;background:radial-gradient(circle at 50% 35%,rgba(55,100,255,.18),transparent 60%),#04061a;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#e6e0ff;padding:24px;box-sizing:border-box;overflow:hidden;font-family:"Segoe UI",system-ui,sans-serif}
       #sfz-rotate.show{display:flex!important}
       @media (orientation:portrait) and (max-width:900px) and (pointer:coarse){
-        #sfz-rotate{display:flex!important}
+        html:not(.sfz-orient-done) #sfz-rotate{display:flex!important}
       }
       .sfz-phone{width:56px;height:90px;border:3px solid #37e7ff;border-radius:12px;position:relative;margin-bottom:20px;box-shadow:0 0 24px rgba(55,231,255,.5);animation:sfzRot 1.8s ease-in-out infinite}
       .sfz-phone:after{content:'';position:absolute;bottom:7px;left:50%;transform:translateX(-50%);width:12px;height:3px;background:#37e7ff;border-radius:2px}
@@ -344,13 +369,21 @@
     document.getElementById('sfz-rot-fs').onclick = () => {
       if (!isFullscreen()) toggleFullscreen();
       tryLockLandscape();
+      const { w, h } = getViewportSize();
+      if (w >= h) {
+        markOrientDone();
+        rotOv.classList.remove('show');
+        if (pauseCb) pauseCb(false);
+      }
     };
 
     function updateLayout() {
       const { w, h } = getViewportSize();
-      const portrait = (touch || w <= 900) && h > w;
-      rotOv.classList.toggle('show', portrait);
-      if (pauseCb) pauseCb(portrait);
+      const rawPortrait = (touch || w <= 900) && h > w;
+      if (!rawPortrait) markOrientDone();
+      const showPrompt = rawPortrait && !isOrientDone();
+      rotOv.classList.toggle('show', showPrompt);
+      if (pauseCb) pauseCb(showPrompt);
 
       const stage = document.getElementById('stage');
       if (stage) {

@@ -1,4 +1,4 @@
-/* SAVE FILE ZERO — Core Shared Module (Save v2, Poki SDK v2, Mobile Controls, Pause, Stars, Fragments, Achievements) */
+/* SAVE FILE ZERO — Core Shared Module (Save v2, Poki SDK v2, Mobile Landscape, Fullscreen, Touch, Pause, Stars, Fragments, Achievements) */
 (function () {
   'use strict';
 
@@ -11,7 +11,6 @@
     20: 85
   };
 
-  // Optional Data Fragment coordinates in 1456x819 space (placed in interesting/exploratory spots)
   const FRAGMENTS = {
     1: [712, 455], 2: [240, 415], 3: [728, 340], 4: [730, 310],
     5: [720, 330], 6: [740, 350], 7: [700, 340], 8: [750, 360], 9: [720, 320],
@@ -33,7 +32,7 @@
     { id: 'master', title: 'Master of Time', desc: 'Complete all 20 levels' }
   ];
 
-  // ---------- PHASE 6: VERSIONED SAVE SYSTEM ----------
+  // ---------- VERSIONED SAVE SYSTEM ----------
   let storageAvailable = true;
   function defaultSave() {
     return {
@@ -41,7 +40,7 @@
       char: null,
       name: 'New User',
       unlocked: 1,
-      completed: {}, // { [n]: { stars, bestTime, fragment, noRestart } }
+      completed: {},
       achievements: {},
       settings: { sound: true, tilt: true, tutorialDone: false }
     };
@@ -76,11 +75,8 @@
           memSave = base;
           return memSave;
         }
-      } catch (e) {
-        // Corrupted save: fall back safely to migration/defaults
-      }
+      } catch (e) {}
     }
-    // Migrate legacy keys if present
     try {
       const oldChar = safeGet('sfz_char');
       if (oldChar === 'boy' || oldChar === 'girl') base.char = oldChar;
@@ -108,7 +104,6 @@
 
   function persistSave() {
     if (!memSave) return;
-    // Sync legacy keys for backward compatibility
     if (memSave.char) safeSet('sfz_char', memSave.char);
     safeSet('sfz_name', memSave.name);
     safeSet('sfz_snd', memSave.settings.sound ? '1' : '0');
@@ -157,7 +152,7 @@
     return newlyUnlocked;
   }
 
-  // ---------- PHASE 8: POKI SDK WRAPPER ----------
+  // ---------- POKI SDK WRAPPER ----------
   let pokiReady = false;
   let pokiGameplayActive = false;
   let adMuted = false;
@@ -166,55 +161,34 @@
     init() {
       return new Promise(resolve => {
         if (window.PokiSDK && typeof window.PokiSDK.init === 'function') {
-          window.PokiSDK.init().then(() => {
-            pokiReady = true;
-            resolve(true);
-          }).catch(() => {
-            pokiReady = false;
-            resolve(false);
-          });
+          window.PokiSDK.init().then(() => { pokiReady = true; resolve(true); })
+            .catch(() => { pokiReady = false; resolve(false); });
         } else {
           resolve(false);
         }
       });
     },
     loadingFinished() {
-      try {
-        if (window.PokiSDK && typeof window.PokiSDK.gameLoadingFinished === 'function') {
-          window.PokiSDK.gameLoadingFinished();
-        }
-      } catch (e) {}
+      try { if (window.PokiSDK && typeof window.PokiSDK.gameLoadingFinished === 'function') window.PokiSDK.gameLoadingFinished(); } catch (e) {}
     },
     gameplayStart() {
       if (pokiGameplayActive) return;
       pokiGameplayActive = true;
-      try {
-        if (window.PokiSDK && typeof window.PokiSDK.gameplayStart === 'function') {
-          window.PokiSDK.gameplayStart();
-        }
-      } catch (e) {}
+      try { if (window.PokiSDK && typeof window.PokiSDK.gameplayStart === 'function') window.PokiSDK.gameplayStart(); } catch (e) {}
     },
     gameplayStop() {
       if (!pokiGameplayActive) return;
       pokiGameplayActive = false;
-      try {
-        if (window.PokiSDK && typeof window.PokiSDK.gameplayStop === 'function') {
-          window.PokiSDK.gameplayStop();
-        }
-      } catch (e) {}
+      try { if (window.PokiSDK && typeof window.PokiSDK.gameplayStop === 'function') window.PokiSDK.gameplayStop(); } catch (e) {}
     },
     commercialBreak(cb) {
       this.gameplayStop();
       adMuted = true;
       if (window.PokiSDK && typeof window.PokiSDK.commercialBreak === 'function') {
         try {
-          window.PokiSDK.commercialBreak(() => { adMuted = true; }).then(() => {
-            adMuted = false;
-            if (cb) cb();
-          }).catch(() => {
-            adMuted = false;
-            if (cb) cb();
-          });
+          window.PokiSDK.commercialBreak(() => { adMuted = true; })
+            .then(() => { adMuted = false; if (cb) cb(); })
+            .catch(() => { adMuted = false; if (cb) cb(); });
           return;
         } catch (e) {}
       }
@@ -225,11 +199,11 @@
     isAdMuted() { return adMuted; }
   };
 
-  // ---------- TOAST & SESSION MODE BANNER ----------
+  // ---------- TOAST & SESSION BANNER ----------
   function showAchievementToast(ach) {
     const el = document.createElement('div');
-    el.style.cssText = 'position:fixed;top:18px;right:18px;z-index:9999;background:rgba(10,16,48,.96);border:2px solid #5dff86;border-radius:10px;padding:12px 18px;color:#fff;font-family:"Segoe UI",system-ui,sans-serif;box-shadow:0 0 28px rgba(93,255,134,.45);transform:translateX(120%);transition:transform .28s ease;max-width:300px;';
-    el.innerHTML = `<div style="font-size:11px;letter-spacing:.16em;color:#5dff86;font-weight:800">🏆 ACHIEVEMENT UNLOCKED</div><div style="font-size:15px;font-weight:800;margin-top:2px">${ach.title}</div><div style="font-size:12px;color:#cfe0ff;margin-top:2px">${ach.desc}</div>`;
+    el.style.cssText = 'position:fixed;top:14px;right:14px;z-index:9999;background:rgba(10,16,48,.96);border:2px solid #5dff86;border-radius:10px;padding:10px 16px;color:#fff;font-family:"Segoe UI",system-ui,sans-serif;box-shadow:0 0 28px rgba(93,255,134,.45);transform:translateX(120%);transition:transform .28s ease;max-width:280px;';
+    el.innerHTML = `<div style="font-size:10px;letter-spacing:.16em;color:#5dff86;font-weight:800">🏆 ACHIEVEMENT UNLOCKED</div><div style="font-size:14px;font-weight:800;margin-top:2px">${ach.title}</div><div style="font-size:11px;color:#cfe0ff;margin-top:2px">${ach.desc}</div>`;
     document.body.appendChild(el);
     requestAnimationFrame(() => { el.style.transform = 'translateX(0)'; });
     setTimeout(() => {
@@ -247,11 +221,121 @@
     document.body.appendChild(b);
   }
 
-  // ---------- PHASE 2: RESPONSIVE TOUCH CONTROLS & PAUSE ----------
+  // ---------- FULLSCREEN, ORIENTATION & RESPONSIVE 16:9 SCALING ----------
   function isTouchDevice() {
     try {
       return ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || window.matchMedia('(pointer: coarse)').matches;
     } catch (e) { return false; }
+  }
+
+  function isFullscreen() {
+    return !!(document.fullscreenElement || document.webkitFullscreenElement);
+  }
+
+  function tryLockLandscape() {
+    try {
+      if (window.screen && screen.orientation && typeof screen.orientation.lock === 'function') {
+        const p = screen.orientation.lock('landscape');
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      }
+    } catch (e) {}
+  }
+
+  function toggleFullscreen() {
+    const el = document.documentElement;
+    if (isFullscreen()) {
+      try {
+        if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+        else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+      } catch (e) {}
+    } else {
+      try {
+        const req = el.requestFullscreen || el.webkitRequestFullscreen;
+        if (req) {
+          const p = req.call(el, { navigationUI: 'hide' });
+          if (p && typeof p.then === 'function') p.then(tryLockLandscape).catch(() => {});
+          else tryLockLandscape();
+        }
+      } catch (e) {}
+    }
+  }
+
+  function getViewportSize() {
+    const vv = window.visualViewport;
+    return {
+      w: vv ? vv.width : window.innerWidth,
+      h: vv ? vv.height : window.innerHeight
+    };
+  }
+
+  function installResponsiveViewport(opts) {
+    const touch = isTouchDevice();
+    const onOrientationPause = opts && opts.onOrientationPause;
+    const isGameplay = !!(opts && opts.isGameplay);
+
+    const style = document.createElement('style');
+    style.textContent = `
+      html,body{margin:0;padding:0;width:100vw;height:100dvh;overflow:hidden;background:#04061a;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+      body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+      #wrap{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center}
+      #stage{max-width:100%;max-height:100%;border-radius:${touch ? '0' : '6px'}}
+      ${touch && isGameplay ? '#cap{display:none!important}' : ''}
+      #sfz-rotate{position:fixed;inset:0;z-index:9990;background:rgba(4,6,24,.97);display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#e6e0ff;padding:24px;font-family:"Segoe UI",system-ui,sans-serif}
+      #sfz-rotate.show{display:flex}
+      .sfz-phone{width:54px;height:86px;border:3px solid #37e7ff;border-radius:10px;position:relative;margin-bottom:18px;box-shadow:0 0 22px rgba(55,231,255,.45);animation:sfzRot 1.8s ease-in-out infinite}
+      .sfz-phone:after{content:'';position:absolute;bottom:6px;left:50%;transform:translateX(-50%);width:10px;height:3px;background:#37e7ff;border-radius:2px}
+      @keyframes sfzRot{0%,20%{transform:rotate(0deg)}60%,100%{transform:rotate(-90deg)}}
+      .sfz-rot-btn{margin-top:16px;padding:12px 22px;border:2px solid #37e7ff;border-radius:8px;background:rgba(30,100,190,.45);color:#fff;font-size:14px;font-weight:800;letter-spacing:.12em;cursor:pointer}
+    `;
+    document.head.appendChild(style);
+
+    const rotOv = document.createElement('div');
+    rotOv.id = 'sfz-rotate';
+    rotOv.innerHTML = `
+      <div class="sfz-phone"></div>
+      <div style="font-size:20px;font-weight:800;letter-spacing:.16em;color:#fff;margin-bottom:8px">ROTATE TO LANDSCAPE</div>
+      <div style="font-size:13px;color:#b8c8ff;max-width:300px;line-height:1.5">Save File Zero is designed for landscape play so you can see the full puzzle and your 5-second Echo.</div>
+      <button class="sfz-rot-btn" id="sfz-rot-fs">⛶ FULLSCREEN &amp; ROTATE</button>
+    `;
+    document.body.appendChild(rotOv);
+    document.getElementById('sfz-rot-fs').onclick = () => {
+      if (!isFullscreen()) toggleFullscreen();
+      tryLockLandscape();
+    };
+
+    function updateLayout() {
+      const { w, h } = getViewportSize();
+      const portrait = touch && h > w;
+      rotOv.classList.toggle('show', portrait);
+      if (onOrientationPause) onOrientationPause(portrait);
+
+      const stage = document.getElementById('stage');
+      if (stage) {
+        const capEl = document.getElementById('cap');
+        const capH = (!touch && capEl && getComputedStyle(capEl).display !== 'none') ? 30 : 0;
+        const availW = Math.max(100, w - (touch ? 0 : 20));
+        const availH = Math.max(100, h - capH - (touch ? 0 : 12));
+        const targetW = Math.min(availW, availH * (16 / 9));
+        const targetH = targetW * (9 / 16);
+        stage.style.width = Math.floor(targetW) + 'px';
+        stage.style.height = Math.floor(targetH) + 'px';
+      }
+    }
+
+    window.addEventListener('resize', updateLayout);
+    window.addEventListener('orientationchange', () => setTimeout(updateLayout, 120));
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', updateLayout);
+    document.addEventListener('fullscreenchange', updateLayout);
+    document.addEventListener('webkitfullscreenchange', updateLayout);
+    if (window.screen && screen.orientation && screen.orientation.addEventListener) {
+      screen.orientation.addEventListener('change', updateLayout);
+    }
+    updateLayout();
+
+    return {
+      updateLayout,
+      isPortrait: () => touch && getViewportSize().h > getViewportSize().w
+    };
   }
 
   function dispatchKey(type, key) {
@@ -263,47 +347,44 @@
   function installLevelUI(opts) {
     const levelNum = opts.levelNum;
     const onRestart = opts.onRestart;
-    const onPauseChange = opts.onPauseChange;
-    let paused = false;
+    let manualPaused = false;
+    let orientPaused = false;
 
-    // Prevent pinch zoom / scroll / context menu during gameplay
+    const isPaused = () => manualPaused || orientPaused;
+
     const style = document.createElement('style');
     style.textContent = `
-      html,body,#stage,canvas{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-      #sfz-top-bar{position:absolute;top:10px;right:12px;z-index:30;display:flex;gap:8px;align-items:center}
-      .sfz-icon-btn{width:38px;height:38px;border-radius:8px;border:1.5px solid rgba(110,160,255,.55);background:rgba(8,14,42,.82);color:#bfe9ff;font-size:16px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px);transition:.15s}
+      #sfz-top-bar{position:absolute;top:max(8px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));z-index:30;display:flex;gap:7px;align-items:center}
+      .sfz-icon-btn{width:36px;height:36px;border-radius:8px;border:1.5px solid rgba(110,160,255,.55);background:rgba(8,14,42,.78);color:#bfe9ff;font-size:15px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px);transition:.15s}
       .sfz-icon-btn:hover,.sfz-icon-btn:active{border-color:#37e7ff;color:#fff;background:rgba(30,80,170,.65);box-shadow:0 0 14px rgba(55,231,255,.4)}
-      #sfz-touch{position:fixed;inset:0;pointer-events:none;z-index:25;display:none;justify-content:space-between;align-items:flex-end;padding:16px 18px}
+      #sfz-touch{position:fixed;inset:0;pointer-events:none;z-index:25;display:none;justify-content:space-between;align-items:flex-end;padding:10px max(14px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
       #sfz-touch.show{display:flex}
-      .sfz-pad{display:flex;gap:12px;pointer-events:auto}
-      .sfz-tbtn{width:62px;height:62px;border-radius:14px;border:2px solid rgba(80,210,255,.55);background:rgba(8,14,44,.72);color:#d9f4ff;font-size:22px;font-weight:800;display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none;box-shadow:0 4px 16px rgba(0,0,0,.45)}
-      .sfz-tbtn.act{background:rgba(55,200,255,.42);border-color:#fff;transform:scale(.94)}
-      .sfz-tbtn.sm{width:54px;height:54px;font-size:15px;border-color:rgba(160,120,255,.65)}
+      .sfz-pad{display:flex;gap:10px;pointer-events:auto;align-items:flex-end}
+      .sfz-tbtn{width:54px;height:54px;border-radius:14px;border:2px solid rgba(80,210,255,.52);background:rgba(8,14,44,.58);color:#d9f4ff;font-size:20px;font-weight:800;display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+      .sfz-tbtn.act{background:rgba(55,200,255,.45);border-color:#fff;transform:scale(.93)}
+      .sfz-tbtn.sm{width:48px;height:48px;font-size:14px;border-color:rgba(160,120,255,.62)}
       #sfz-pause{position:absolute;inset:0;z-index:40;background:rgba(4,6,24,.9);display:none;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center}
       #sfz-pause.open{display:flex}
-      #sfz-pause h2{font-size:28px;letter-spacing:.22em;margin:0 0 16px;text-shadow:0 0 18px #37e7ff}
-      .sfz-pbtns{display:flex;flex-direction:column;gap:10px;width:230px}
-      .sfz-pbtn{padding:11px 18px;border:1.5px solid #4fd2ff;border-radius:8px;background:rgba(22,42,102,.55);color:#fff;font-size:14px;font-weight:700;letter-spacing:.14em;cursor:pointer;text-decoration:none;text-align:center}
+      #sfz-pause h2{font-size:26px;letter-spacing:.22em;margin:0 0 12px;text-shadow:0 0 18px #37e7ff}
+      .sfz-pbtns{display:flex;flex-direction:column;gap:8px;width:220px}
+      .sfz-pbtn{padding:10px 16px;border:1.5px solid #4fd2ff;border-radius:8px;background:rgba(22,42,102,.55);color:#fff;font-size:13px;font-weight:700;letter-spacing:.14em;cursor:pointer;text-decoration:none;text-align:center}
       .sfz-pbtn:hover{background:rgba(45,105,205,.7);box-shadow:0 0 16px rgba(55,231,255,.35)}
-      @media (max-width:768px){#cap{display:none}.sfz-tbtn{width:56px;height:56px;font-size:20px}}
     `;
     document.head.appendChild(style);
 
     const stage = document.getElementById('stage') || document.body;
 
-    // Top-right Pause & Restart buttons (useful on both tablet/mobile and desktop)
     const topBar = document.createElement('div');
     topBar.id = 'sfz-top-bar';
-    topBar.innerHTML = `<button class="sfz-icon-btn" id="sfz-btn-rst" title="Restart Level (R)">↺</button><button class="sfz-icon-btn" id="sfz-btn-pause" title="Pause (Esc / P)">⏸</button>`;
+    topBar.innerHTML = `<button class="sfz-icon-btn" id="sfz-btn-fs" title="Fullscreen">⛶</button><button class="sfz-icon-btn" id="sfz-btn-rst" title="Restart Level (R)">↺</button><button class="sfz-icon-btn" id="sfz-btn-pause" title="Pause (Esc / P)">⏸</button>`;
     stage.appendChild(topBar);
 
-    // Pause Overlay
     const pauseOv = document.createElement('div');
     pauseOv.id = 'sfz-pause';
     const s = loadSave();
     pauseOv.innerHTML = `
       <h2>PAUSED</h2>
-      <div style="font-size:12px;letter-spacing:.14em;color:#8fe8ff;margin-bottom:18px">LEVEL ${levelNum} · TARGET TIME ${LEVEL_TARGETS[levelNum] || 60}s</div>
+      <div style="font-size:12px;letter-spacing:.14em;color:#8fe8ff;margin-bottom:14px">LEVEL ${levelNum} · TARGET TIME ${LEVEL_TARGETS[levelNum] || 60}s</div>
       <div class="sfz-pbtns">
         <button class="sfz-pbtn" id="sfz-p-resume">▶ RESUME</button>
         <button class="sfz-pbtn" id="sfz-p-restart">↺ RESTART LEVEL</button>
@@ -313,16 +394,20 @@
     `;
     stage.appendChild(pauseOv);
 
-    function setPaused(val) {
-      paused = !!val;
-      pauseOv.classList.toggle('open', paused);
-      if (paused) poki.gameplayStop(); else poki.gameplayStart();
-      if (onPauseChange) onPauseChange(paused);
+    function syncPauseState() {
+      pauseOv.classList.toggle('open', manualPaused);
+      if (isPaused()) poki.gameplayStop(); else poki.gameplayStart();
     }
 
-    document.getElementById('sfz-btn-pause').onclick = () => setPaused(!paused);
+    function setPaused(val) {
+      manualPaused = !!val;
+      syncPauseState();
+    }
+
+    document.getElementById('sfz-btn-fs').onclick = toggleFullscreen;
+    document.getElementById('sfz-btn-pause').onclick = () => setPaused(!manualPaused);
     document.getElementById('sfz-p-resume').onclick = () => setPaused(false);
-    document.getElementById('sfz-btn-rst').onclick = () => { if (!paused && onRestart) onRestart(); };
+    document.getElementById('sfz-btn-rst').onclick = () => { if (!isPaused() && onRestart) onRestart(); };
     document.getElementById('sfz-p-restart').onclick = () => { setPaused(false); if (onRestart) onRestart(); };
     document.getElementById('sfz-p-snd').onclick = function () {
       const sv = loadSave();
@@ -335,11 +420,10 @@
       if (e.key === 'Escape' || e.key.toLowerCase() === 'p') {
         const doneEl = document.getElementById('done');
         if (doneEl && doneEl.style.display === 'flex') return;
-        setPaused(!paused);
+        setPaused(!manualPaused);
       }
     });
 
-    // Mobile/Tablet Touch Controls
     const touchRoot = document.createElement('div');
     touchRoot.id = 'sfz-touch';
     if (isTouchDevice()) touchRoot.classList.add('show');
@@ -354,8 +438,6 @@
       </div>
     `;
     document.body.appendChild(touchRoot);
-
-    // Reveal touch controls on first touch even on hybrid devices
     window.addEventListener('touchstart', () => touchRoot.classList.add('show'), { once: true, passive: true });
 
     touchRoot.querySelectorAll('.sfz-tbtn').forEach(btn => {
@@ -382,10 +464,22 @@
       btn.addEventListener('lostpointercapture', release, { passive: false });
     });
 
-    return {
-      isPaused: () => paused,
-      setPaused
-    };
+    window.addEventListener('blur', () => {
+      ['a', 'd', 'e', ' '].forEach(k => dispatchKey('keyup', k));
+      touchRoot.querySelectorAll('.sfz-tbtn.act').forEach(b => b.classList.remove('act'));
+    });
+
+    installResponsiveViewport({
+      isGameplay: true,
+      onOrientationPause: (isPort) => {
+        if (orientPaused !== isPort) {
+          orientPaused = isPort;
+          syncPauseState();
+        }
+      }
+    });
+
+    return { isPaused, setPaused };
   }
 
   window.SFZ = {
@@ -399,6 +493,10 @@
     poki,
     showAchievementToast,
     showStorageBannerIfNeeded,
+    isTouchDevice,
+    isFullscreen,
+    toggleFullscreen,
+    installResponsiveViewport,
     installLevelUI
   };
 
